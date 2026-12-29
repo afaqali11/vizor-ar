@@ -1,0 +1,22 @@
+{
+  "name": "Vizor AR",
+  "short_name": "Vizor",
+  "description": "Free AR lenses in your browser: face effects, try-on, air drawing, body effects, maths solver, posture coach, object scan and room placement.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#141517",
+  "theme_color": "#141517",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Solve maths", "url": "./?lens=solve", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Try-On", "url": "./?lens=tryon", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Place in room", "url": "./?lens=place", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Air draw", "url": "./?lens=hands", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

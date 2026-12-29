@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vizor AR</title>
+<meta name="claude:search" content="A free augmented reality web app for phones. People open camera lenses for face effects, glasses and outfit try-on, air drawing with their hands, body effects, a posture coach, an object scanner, and placing furniture in their room. It looks like a polished camera app with a light aluminium home screen and orange accents. Also called a WebAR toolkit or AR filter app.">
+<meta name="theme-color" content="#e9eaec" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141517" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Free AR lenses that run in your phone's browser: face effects, try-on, air drawing, body effects, posture coach, object scan and room placement.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Vizor">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;800&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+
+<main id="home">
+  <header class="nav">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>Vizor</div>
+    <button id="installBtn" class="ghost" hidden>Install app</button>
+  </header>
+
+  <section class="hero">
+    <div class="hero-copy">
+      <h1>Your camera, upgraded into a set of everyday AR tools.</h1>
+      <p>Solve maths by pointing at it, see inside products in exploded 3D, try on glasses and colours, draw in the air, coach your workout and place furniture in your room. Tracking runs on your phone, so nothing you film leaves it.</p>
+      <div class="cta">
+        <button id="startBtn" class="primary">Open camera</button>
+        <label class="ghost file">Use a photo<input id="photoIn" type="file" accept="image/*" hidden></label>
+      </div>
+      <p id="envNote" class="note"></p>
+    </div>
+    <canvas id="heroArt" aria-hidden="true"></canvas>
+  </section>
+
+  <section class="lenses">
+    <h2>Lenses</h2>
+    <div id="lensGrid" class="grid"></div>
+  </section>
+
+  <section class="install">
+    <h2>Keep it on your home screen</h2>
+    <div class="steps">
+      <div><b>iPhone</b><p>Open in Safari, tap Share, then Add to Home Screen.</p></div>
+      <div><b>Android</b><p>Open in Chrome, tap the menu, then Install app or Add to Home screen.</p></div>
+      <div><b>Free and private</b><p>Open-source tracking on your device. No account, no uploads, works offline after the first visit.</p></div>
+    </div>
+  </section>
+  <footer class="foot">Built with MediaPipe, three.js and model-viewer.</footer>
+</main>
+
+<section id="cam" hidden>
+  <div id="stage"><video id="vid" playsinline muted autoplay></video><canvas id="out"></canvas></div>
+  <div class="top">
+    <button id="backBtn" class="round" aria-label="Back to home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="title"><b id="lensName"></b><span id="track" class="track">Starting</span></div>
+    <button id="flipBtn" class="round" aria-label="Switch camera"><svg viewBox="0 0 24 24"><path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2M20 4v4h-4M4 20v-4h4"/></svg></button>
+  </div>
+  <div id="hint" class="hint" hidden></div>
+  <div id="hud" class="hud"></div>
+  <div class="bottom">
+    <div id="opts" class="row scroll"></div>
+    <div id="swatches" class="row scroll" hidden></div>
+    <div id="lensTabs" class="row scroll tabs"></div>
+    <div class="shutterbar">
+      <label class="round file" aria-label="Use a photo"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/></svg><input id="photoIn2" type="file" accept="image/*" hidden></label>
+      <button id="shutter" class="shutter" aria-label="Tap for photo, hold to record"><span></span></button>
+      <button id="liveBtn" class="round" aria-label="Back to live camera" hidden><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M2 12a10 10 0 0 1 20 0 10 10 0 0 1-20 0"/></svg></button>
+      <span class="spacer"></span>
+    </div>
+  </div>
+  <div id="camErr" class="err" hidden>
+    <p id="camErrMsg"></p>
+    <label class="primary file">Use a photo instead<input id="photoIn3" type="file" accept="image/*" hidden></label>
+    <button id="retryCam" class="ghost">Try the camera again</button>
+  </div>
+</section>
+
+<section id="place" hidden>
+  <div class="top light">
+    <button id="placeBack" class="round" aria-label="Back to home"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <div class="title"><b>Place in your room</b><span id="dims" class="track"></span></div>
+    <span class="spacer"></span>
+  </div>
+  <div id="mvHost"></div>
+  <div class="place-panel">
+    <div id="items" class="row scroll"></div>
+    <form id="fit" class="fit">
+      <span>Will it fit? Size in cm</span>
+      <input id="fw" type="number" inputmode="decimal" min="1" max="800" value="90" aria-label="Width in cm">
+      <input id="fd" type="number" inputmode="decimal" min="1" max="800" value="60" aria-label="Depth in cm">
+      <input id="fh" type="number" inputmode="decimal" min="1" max="800" value="180" aria-label="Height in cm">
+      <button class="ghost">Make box</button>
+    </form>
+    <div class="place-actions">
+      <label class="ghost file">Your 3D model (.glb)<input id="glbIn" type="file" accept=".glb,model/gltf-binary" hidden></label>
+      <button id="arBtn" class="primary">View in your room</button>
+    </div>
+    <p id="placeNote" class="note"></p>
+  </div>
+</section>
+
+<div id="sheet" class="sheet" hidden>
+  <div class="sheet-card">
+    <div id="sheetMedia"></div>
+    <div class="sheet-actions">
+      <button id="shareBtn" class="primary">Share</button>
+      <a id="saveBtn" class="ghost" download>Save</a>
+      <button id="closeSheet" class="ghost">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="loading" class="loading" hidden><div class="bar"><span id="loadBar"></span></div><p id="loadMsg">Loading tracking model</p></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
