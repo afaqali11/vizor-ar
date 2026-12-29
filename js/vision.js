@@ -113,12 +113,34 @@ export function run(name, source) {
       });
       return out;
     }
-    return e.task.detectForVideo(source, stamp(name));
+    const r = e.task.detectForVideo(source, stamp(name));
+    if (e.delegate === 'GPU') guardGpu(name, e, r, source);
+    return r;
   } catch (err) {
     console.warn('Tracking error, switching to CPU', err);
     fallbackToCpu(name);
     return null;
   }
+}
+
+// Some phones' GPUs run a model without errors yet return nothing. If the GPU finds nothing for a while,
+// try the same frame on the CPU once; if the CPU finds something, switch to the CPU for good.
+const found = r => !!(r?.faceLandmarks?.length || r?.landmarks?.length || r?.detections?.length);
+function guardGpu(name, e, r, source) {
+  if (found(r)) { e.misses = 0; e.gpuOk = true; return; }
+  if (e.gpuOk || e.probing || (e.probes || 0) >= 2) return; // at most two checks per model
+  e.misses = (e.misses || 0) + 1;
+  if (e.misses < (source.tagName === 'IMG' ? 3 : 90)) return;
+  e.probing = true; e.probes = (e.probes || 0) + 1;
+  (async () => {
+    try {
+      const s = SPECS[name], fs = await fileset();
+      const cpu = await s.cls.createFromOptions(fs, { baseOptions: { modelAssetBuffer: e.buf, delegate: 'CPU' }, runningMode: 'VIDEO', ...s.opts });
+      if (found(cpu.detectForVideo(source, performance.now()))) { try { e.task.close(); } catch {} e.task = cpu; e.delegate = 'CPU'; lastTs[name] = performance.now() + 1; }
+      else { cpu.close(); e.misses = 0; }
+    } catch (err) { console.warn(err); }
+    e.probing = false;
+  })();
 }
 
 // Segments whatever is under a point (x, y in 0..1). Returns a confidence mask for that object.
