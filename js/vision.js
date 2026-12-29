@@ -30,15 +30,20 @@ const lastTs = {};
 async function download(file, onProgress) {
   const res = await fetch(base + 'models/' + file);
   if (!res.ok) throw new Error('Model download failed: ' + res.status);
+  // Content-Length can be the compressed size (hosts like GitHub Pages gzip some files), so use it only for progress.
   const total = +res.headers.get('content-length') || 0;
-  if (!res.body || !total) { const b = new Uint8Array(await res.arrayBuffer()); onProgress?.(1); return b; }
-  const reader = res.body.getReader(), out = new Uint8Array(total);
+  if (!res.body) { const b = new Uint8Array(await res.arrayBuffer()); onProgress?.(1); return b; }
+  const reader = res.body.getReader(), parts = [];
   let got = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    out.set(value, got); got += value.length; onProgress?.(got / total);
+    parts.push(value); got += value.length;
+    if (total) onProgress?.(Math.min(.99, got / total));
   }
+  const out = new Uint8Array(got);
+  let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  onProgress?.(1);
   return out;
 }
 

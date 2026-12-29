@@ -1,5 +1,5 @@
 // Offline support: the app shell is cached on install; models and libraries are cached the first time they load.
-const V = 'vizor-v1';
+const V = 'vizor-v2';
 const SHELL = ['./', 'index.html', 'css/app.css', 'manifest.webmanifest', 'js/app.js', 'js/util.js', 'js/vision.js', 'js/face3d.js', 'js/place.js', 'js/solver.js',
   'js/lenses/face.js', 'js/lenses/tryon.js', 'js/lenses/hands.js', 'js/lenses/body.js', 'js/lenses/posture.js', 'js/lenses/scan.js', 'js/lenses/solve.js', 'js/lenses/xray.js', 'js/lenses/paint.js', 'js/xray-data.js', 'js/lookup.js',
   'vendor/three.module.js', 'vendor/three.core.js', 'vendor/RoomEnvironment.js', 'vendor/mediapipe/vision_bundle.mjs', 'icons/icon-192.png'];
