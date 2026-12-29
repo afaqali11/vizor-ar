@@ -2,7 +2,7 @@
 import { LandmarkFilter, MaskCanvas, neon, hexRgb } from '../util.js';
 import { PoseLandmarker } from '../vision.js';
 
-const filt = new LandmarkFilter(1.0, 6);
+const filt = new LandmarkFilter(1.7, 80);
 const person = new MaskCanvas(), auraMask = new MaskCanvas();
 const layer = document.createElement('canvas'), lg = layer.getContext('2d');
 const small = document.createElement('canvas'), sg = small.getContext('2d');

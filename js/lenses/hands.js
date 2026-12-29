@@ -1,7 +1,7 @@
 // Hands: pinch to draw in the air, energy orbs in open palms, light trails from fingertips.
 import { FilterBank, neon, dist, clamp } from '../util.js';
 
-const bank = new FilterBank(1.2, 10);
+const bank = new FilterBank(1.7, 80);
 const COLORS = ['#ff4f00', '#28e0ff', '#ffe14d', '#7dff6a', '#ff4fd8', '#ffffff'];
 const TIPS = [4, 8, 12, 16, 20];
 let pinching = [], trails = [], current = [];

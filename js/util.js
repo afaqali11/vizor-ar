@@ -110,3 +110,39 @@ export const onceAudio = (() => { let ac; return () => (ac ??= new (window.Audio
 export function beep(f = 660, ms = 140) {
   try { const ac = onceAudio(), o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f; g.gain.value = .08; o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + ms / 1000); } catch {}
 }
+
+// Low-light boost: when the scene is dark, trackers get a brightened copy of the frame.
+// It stretches the frame's own dark-to-bright range to the full scale (levels), lifts the mid-tones,
+// and works on a copy at most 480 px wide, which also averages away some sensor noise.
+export class LowLight {
+  constructor() {
+    this.c = document.createElement('canvas'); this.g = this.c.getContext('2d', { willReadFrequently: true });
+    this.m = document.createElement('canvas'); this.m.width = this.m.height = 48; this.mg = this.m.getContext('2d', { willReadFrequently: true });
+    this.mean = 1; this.t = -1e9; this.lut = new Uint8ClampedArray(256); this.key = '';
+  }
+  measure(src) {
+    this.mg.drawImage(src, 0, 0, 48, 48);
+    const d = this.mg.getImageData(0, 0, 48, 48).data, h = new Uint32Array(256); let s = 0;
+    for (let i = 0; i < d.length; i += 4) { const y = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8; h[y]++; s += y; }
+    const n = d.length / 4; this.mean = s / n / 255;
+    let acc = 0, lo = 0, hi = 255;
+    for (let v = 0; v < 256; v++) { acc += h[v]; if (acc < n * .01) lo = v; if (acc < n * .995) hi = v; }
+    this.lo = lo; this.hi = Math.max(lo + 8, hi);
+  }
+  apply(src, sw, sh, now = performance.now()) {
+    if (now - this.t > 400) { this.t = now; this.measure(src); }
+    if (this.mean > .3) return src;
+    const key = this.lo + ',' + this.hi;
+    if (key !== this.key) {
+      this.key = key; const span = this.hi - this.lo, mid = Math.max(.05, Math.min(.95, (this.mean * 255 - this.lo) / span)), g = Math.log(.45) / Math.log(mid);
+      for (let v = 0; v < 256; v++) this.lut[v] = 255 * Math.pow(Math.min(1, Math.max(0, (v - this.lo) / span)), Math.max(.35, Math.min(1.2, g)));
+    }
+    const w = Math.min(sw, 480), h = Math.round(w * sh / sw);
+    if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; }
+    this.g.drawImage(src, 0, 0, w, h);
+    const img = this.g.getImageData(0, 0, w, h), d = img.data, L = this.lut;
+    for (let i = 0; i < d.length; i += 4) { d[i] = L[d[i]]; d[i + 1] = L[d[i + 1]]; d[i + 2] = L[d[i + 2]]; }
+    this.g.putImageData(img, 0, 0);
+    return this.c;
+  }
+}

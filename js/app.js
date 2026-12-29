@@ -1,5 +1,5 @@
 // Vizor AR: app shell, camera, detection loop, capture.
-import { View } from './util.js';
+import { View, LowLight } from './util.js';
 import * as vision from './vision.js';
 import { getLayer } from './face3d.js';
 import face from './lenses/face.js';
@@ -12,6 +12,7 @@ import solve from './lenses/solve.js';
 import xray from './lenses/xray.js';
 import paint from './lenses/paint.js';
 import { openPlace, placeTile } from './place.js';
+import * as progress from './progress.js';
 
 const LENSES = [face, tryon, xray, solve, paint, hands, body, posture, scan];
 const $ = id => document.getElementById(id);
@@ -35,7 +36,7 @@ const ICON = s => `<svg viewBox="0 0 24 24">${s}</svg>`;
 $('lensGrid').innerHTML = [...LENSES, placeTile].map(l =>
   `<button class="tile" data-lens="${l.id}"><span class="ic">${ICON(l.icon)}</span><b>${l.name}</b><span>${l.desc}</span><em>${l.tag}</em></button>`).join('');
 $('lensGrid').addEventListener('click', e => { const b = e.target.closest('.tile'); if (b) go(b.dataset.lens); });
-$('startBtn').onclick = () => go('face');
+$('startBtn').onclick = () => go(progress.lastLens() || 'face');
 for (const id of ['photoIn', 'photoIn2', 'photoIn3']) $(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) usePhoto(f); });
 
 const framed = (() => { try { return window.top !== window; } catch { return true; } })();
@@ -48,10 +49,31 @@ $('installBtn').onclick = async () => { if (!deferredInstall) return; deferredIn
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !framed) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 function go(id) {
+  progress.visit(id);
   if (id === 'place') { show('place'); openPlace(() => show('home')); return; }
   openLens(id);
 }
-function show(which) { for (const s of ['home', 'cam', 'place']) $(s).hidden = s !== which; if (which !== 'cam') stopAll(); }
+function show(which) { for (const s of ['home', 'cam', 'place']) $(s).hidden = s !== which; if (which !== 'cam') stopAll(); if (which === 'home') renderProgress(); }
+
+// ---------- your progress: streak, this week's reps, solved problems (kept on this phone) ----------
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function renderProgress() {
+  const el = $('progress'); if (!el) return;
+  const last = progress.lastLens(), lens = [...LENSES, placeTile].find(l => l.id === last);
+  if (lens) $('startBtn').textContent = 'Continue: ' + lens.name;
+  if (!progress.hasAny()) { el.hidden = true; return; }
+  const wk = progress.week(), max = Math.max(1, ...wk.map(d => d.n)), today = progress.repsOn(), sv = progress.solved();
+  el.hidden = false;
+  el.innerHTML = `<h2>Your progress</h2><div class="prog">
+    <div class="stat"><b>${progress.streak()}</b><span>day streak</span></div>
+    <div class="stat"><b>${today}</b><span>reps today</span></div>
+    <div class="stat"><b>${progress.bestDay()}</b><span>best day</span></div>
+    <div class="bars" aria-label="Reps over the last 7 days">${wk.map(d => `<i style="--h:${Math.round(d.n / max * 100)}%" title="${d.n} reps"><em>${d.label}</em></i>`).join('')}</div>
+  </div>${sv.length ? `<h3>Solved recently</h3><ul class="solved">${sv.slice(0, 5).map(x => `<li><span>${esc(x.input)}</span><b>${esc(x.answer)}</b></li>`).join('')}</ul>` : ''}
+  <p class="note">Saved on this phone only. <button class="linkish" id="clearProg">Clear</button></p>`;
+  $('clearProg').onclick = () => { if (confirm('Clear your streak, reps and solved problems on this phone?')) { progress.clearAll(); renderProgress(); } };
+}
+renderProgress();
 
 // ---------- camera ----------
 let stream = null;
@@ -142,6 +164,7 @@ function ensure(names) {
 }
 
 // ---------- frame loop ----------
+const boost = new LowLight();
 const segIn = document.createElement('canvas'), segCtx = segIn.getContext('2d', { willReadFrequently: true });
 let raf = 0, lastVT = -1, lastPhoto = 0, frames = 0, fpsT = 0;
 function size() {
@@ -170,15 +193,18 @@ function loop(t) {
     lastVT = vid.currentTime; lastPhoto = t;
     frames++;
     if (loaded) {
+      // Dim rooms: stretch levels before tracking so landmarks still lock. Object boxes need source pixels, so scan stays raw.
+      const lit = boost.apply(s, sw, sh, t);
+      app.boosted = lit !== s;
       for (const n of needs) {
         if (n === 'seg') {
           const w = 256, h = Math.round(256 * sh / sw);
           if (segIn.width !== w || segIn.height !== h) { segIn.width = w; segIn.height = h; }
-          segCtx.drawImage(s, 0, 0, w, h);
+          segCtx.drawImage(lit, 0, 0, w, h);
           app.res.seg = vision.run('seg', segIn) || app.res.seg;
         } else if (!L.throttle?.[n] || t - (app['_t' + n] || 0) > L.throttle[n]) {
           app['_t' + n] = t;
-          const r = vision.run(n, s); if (r) app.res[n] = r;
+          const r = vision.run(n, n === 'scan' ? s : lit); if (r) app.res[n] = r;
         }
       }
     }

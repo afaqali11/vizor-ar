@@ -3,7 +3,7 @@ import { LandmarkFilter, neon, path, dist } from '../util.js';
 import { FaceLandmarker } from '../vision.js';
 import { FACE } from '../face3d.js';
 
-const filt = new LandmarkFilter(1.0, 8);
+const filt = new LandmarkFilter(1.5, 40);
 let sparks = [];
 
 const shape = (bs, name) => bs?.categories.find(c => c.categoryName === name)?.score || 0;

@@ -2,6 +2,7 @@
 // pinned under it. "Read and convert" reads any text, converts units, copies or reads it aloud.
 // OCR is Tesseract (on the device); maths is math.js plus our own solver.
 import { loadMath, solve } from '../solver.js';
+import { addSolve } from '../progress.js';
 
 const base = new URL('../../', import.meta.url).href;
 let worker = null, workerP = null, busy = false, lastRun = 0, result = null, readText = '', conversions = [], status = '';
@@ -21,6 +22,44 @@ async function getWorker(app) {
     return (worker = w);
   })().catch(e => { workerP = null; status = 'The text reader could not load. Check your connection.'; console.warn(e); });
   return workerP;
+}
+
+// Tesseract mixes up + − ÷ : and = on small print. Recount the ink inside each sign's box:
+// ÷ is dot, bar, dot; + is one stroke that is about as tall as wide; − is one flat stroke; = is two bars; : is two dots.
+function classify(c, bb) {
+  const pad = 2, vp = Math.max(6, Math.round((bb.x1 - bb.x0) * .7)), x0 = Math.max(0, bb.x0 - pad), y0 = Math.max(0, bb.y0 - vp), x1 = Math.min(c.width, bb.x1 + pad), y1 = Math.min(c.height, bb.y1 + vp);
+  const w = x1 - x0, h = y1 - y0; if (w < 2 || h < 2) return null;
+  const d = c.getContext('2d', { willReadFrequently: true }).getImageData(x0, y0, w, h).data, ink = new Uint8Array(w * h), lab = new Int32Array(w * h);
+  for (let i = 0; i < w * h; i++) ink[i] = d[i * 4] < 128;
+  const comps = []; const stack = [];
+  for (let i = 0; i < w * h; i++) {
+    if (!ink[i] || lab[i]) continue;
+    const id = comps.length + 1, cc = { n: 0, x0: 1e9, y0: 1e9, x1: -1, y1: -1 }; lab[i] = id; stack.push(i);
+    while (stack.length) {
+      const j = stack.pop(), x = j % w, y = (j / w) | 0; cc.n++; cc.x0 = Math.min(cc.x0, x); cc.x1 = Math.max(cc.x1, x); cc.y0 = Math.min(cc.y0, y); cc.y1 = Math.max(cc.y1, y);
+      for (const k of [j - 1, j + 1, j - w, j + w]) if (k >= 0 && k < w * h && ink[k] && !lab[k] && Math.abs((k % w) - x) <= 1) { lab[k] = id; stack.push(k); }
+    }
+    comps.push(cc);
+  }
+  const cx0 = bb.x0 - x0, cx1 = bb.x1 - x0;
+  const big = comps.filter(q => q.n >= 3 && (q.x0 + q.x1) / 2 >= cx0 - 1 && (q.x0 + q.x1) / 2 <= cx1 + 1 && q.x0 > 0 && q.x1 < w - 1).sort((a, b) => a.y0 - b.y0);
+  if (!big.length) return null;
+  const wide = q => (q.x1 - q.x0 + 1) > 1.8 * (q.y1 - q.y0 + 1);
+  if (big.length === 3 && wide(big[1]) && !wide(big[0]) && !wide(big[2])) return '÷';
+  if (big.length === 2) return wide(big[0]) && wide(big[1]) ? '=' : (!wide(big[0]) && !wide(big[1]) ? ':' : null);
+  if (big.length === 1) { const q = big[0], bw = q.x1 - q.x0 + 1, bh = q.y1 - q.y0 + 1; return bh > .6 * bw ? '+' : bw > 1.8 * bh ? '-' : null; }
+  return null;
+}
+function checkSigns(data, c) {
+  if (!data.blocks?.length) return data.text || '';
+  const lines = [];
+  for (const b of data.blocks) for (const p of b.paragraphs || []) for (const l of p.lines || []) {
+    lines.push((l.words || []).map(w => (w.symbols || []).map(s => {
+      if (!/^[+\-−÷:=]$/.test(s.text)) return s.text;
+      const k = classify(c, s.bbox); return k && !(k === '-' && s.text === '−') ? k : s.text;
+    }).join('')).join(' '));
+  }
+  return lines.join('\n');
 }
 
 // The scan box, in canvas pixels
@@ -93,7 +132,7 @@ export default {
         const f = document.createElement('form'); f.id = 'fixForm'; f.className = 'xr-search';
         f.innerHTML = '<input id="fixIn" aria-label="Problem as read" enterkeyhint="done"><button class="pill">Solve</button>';
         hud.append(f); const inp = f.querySelector('input'); inp.value = result.input.replace(/×/g, '*').replace(/−/g, '-'); inp.focus();
-        f.onsubmit = ev => { ev.preventDefault(); const r = solve(globalThis.math, inp.value); if (r) result = { ...r, raw: inp.value, t: performance.now() }; else app.hint('That does not look like a maths problem', true); f.remove(); app._hud = null; };
+        f.onsubmit = ev => { ev.preventDefault(); const r = solve(globalThis.math, inp.value); if (r) { result = { ...r, raw: inp.value, t: performance.now() }; addSolve(r.input, r.answer); } else app.hint('That does not look like a maths problem', true); f.remove(); app._hud = null; };
       }
       if (a === 'say' && text && 'speechSynthesis' in window) { speechSynthesis.cancel(); speechSynthesis.speak(new SpeechSynthesisUtterance(text.replace(/−/g, ' minus ').replace(/×/g, ' times ').replace(/²/g, ' squared '))); }
     };
@@ -112,10 +151,10 @@ export default {
       if (c) {
         busy = true; lastRun = t;
         worker.setParameters({ tessedit_pageseg_mode: st.mode === 'math' ? '6' : '3', tessedit_char_whitelist: st.mode === 'math' ? '0123456789+-−=xyXYabcn*/×÷:()[]^.,%²³√? ' : '' })
-          .then(() => worker.recognize(c))
+          .then(() => worker.recognize(c, {}, st.mode === 'math' ? { text: true, blocks: true } : { text: true }))
           .then(({ data }) => {
-            const text = (data.text || '').trim();
-            if (st.mode === 'math') { const r = text && solve(globalThis.math, text); if (r && (r.answer || r.steps.length)) result = { ...r, raw: text, t: performance.now() }; }
+            const text = (st.mode === 'math' ? checkSigns(data, c) : data.text || '').trim();
+            if (st.mode === 'math') { const r = text && solve(globalThis.math, text); if (r && (r.answer || r.steps.length)) { result = { ...r, raw: text, t: performance.now() }; addSolve(r.input, r.answer); } }
             else if (text.length > 3 && data.confidence > 45) { readText = text; conversions = convert(text); }
           })
           .catch(e => console.warn(e))

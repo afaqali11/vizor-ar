@@ -14,7 +14,7 @@ const SPECS = {
     opts: { numFaces: 1, outputFaceBlendshapes: true, minFaceDetectionConfidence: .5, minFacePresenceConfidence: .5, minTrackingConfidence: .5 } },
   hands: { cls: HandLandmarker, file: 'hand_landmarker.task', label: 'hand tracking', size: 7.8,
     opts: { numHands: 2, minHandDetectionConfidence: .5, minHandPresenceConfidence: .5, minTrackingConfidence: .5 } },
-  pose: { cls: PoseLandmarker, file: 'pose_landmarker_lite.task', label: 'body tracking', size: 5.8,
+  pose: { cls: PoseLandmarker, file: 'pose_landmarker_full.task', label: 'body tracking', size: 9.4,
     opts: { numPoses: 1, minPoseDetectionConfidence: .5, minPosePresenceConfidence: .5, minTrackingConfidence: .5 } },
   seg: { cls: ImageSegmenter, file: 'selfie_multiclass_256x256.tflite', label: 'hair, skin and clothes', size: 16.4,
     opts: { outputCategoryMask: false, outputConfidenceMasks: true } },

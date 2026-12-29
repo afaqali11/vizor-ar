@@ -1,8 +1,9 @@
 // Posture coach: compares your neck height and shoulder level with your own good posture,
 // and nudges you (sound and vibration) after a few seconds of slouching.
 import { LandmarkFilter, beep, clamp } from '../util.js';
+import { addRep } from '../progress.js';
 
-const filt = new LandmarkFilter(.6, 2);
+const filt = new LandmarkFilter(1.2, 30);
 let badSince = 0, lastAlert = 0, calibT = 0, samples = [];
 
 export default {
@@ -105,7 +106,7 @@ function workout(app, st, lm, t) {
   app.hint(msg, !!st.note);
   app.hud(`<div class="gauge"><b>${st.reps}</b><span>${{ squat: 'Squats', pushup: 'Push-ups', curl: 'Curls', jacks: 'Jumping jacks' }[st.mode]}</span></div>`);
   return true;
-  function rep(s) { s.reps++; if (s.alerts) beep(880, 80); navigator.vibrate?.(40); }
+  function rep(s) { s.reps++; if (!app.isPhoto()) addRep(s.mode); if (s.alerts) beep(880, 80); navigator.vibrate?.(40); }
 }
 function drawSkeleton(ctx, view, lm, col, u) {
   const C = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];

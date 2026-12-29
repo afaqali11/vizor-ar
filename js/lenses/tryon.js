@@ -3,7 +3,7 @@
 import { LandmarkFilter, MaskCanvas, hexRgb, path } from '../util.js';
 import { FACE } from '../face3d.js';
 
-const filt = new LandmarkFilter(1.0, 8);
+const filt = new LandmarkFilter(1.5, 40);
 const hairMask = new MaskCanvas(), clothMask = new MaskCanvas();
 const SW = {
   lips: ['#b3123b', '#d8475f', '#8c2a4a', '#e07a6a', '#5a1a2e', '#c0392b'],
