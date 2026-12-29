@@ -31,7 +31,7 @@ export default {
     // counts change slowly on screen so they don't flicker
     for (const k of new Set([...smooth.keys(), ...Object.keys(counts)])) smooth.set(k, (smooth.get(k) || 0) * .7 + (counts[k] || 0) * .3);
     const shown = [...smooth].filter(([, v]) => v > .5).sort((a, b) => b[1] - a[1]);
-    app.hud(shown.map(([k, v]) => `<span class="pill">${Math.round(v)} ${k}</span>`).join(''));
+    app.hud(shown.map(([k, v]) => { const n = Math.round(v); return `<span class="pill">${n} ${n === 1 ? k : plural(k)}</span>`; }).join(''));
     app.hint(dets.length ? '' : 'Point at everyday objects: cups, bottles, laptops, chairs, people');
     return dets.length > 0;
   },
@@ -44,4 +44,10 @@ function brackets(ctx, x, y, w, h, u) {
   for (const [px, py, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) { ctx.moveTo(px, py + sy * k); ctx.lineTo(px, py); ctx.lineTo(px + sx * k, py); }
   ctx.stroke();
   ctx.fillStyle = 'rgba(255,79,0,.08)'; ctx.fillRect(x, y, w, h);
+}
+
+// "2 dog" reads wrong: English plurals for the detector's labels.
+function plural(k) {
+  const irr = { person: 'people', mouse: 'mice', knife: 'knives', sheep: 'sheep', skis: 'skis', scissors: 'scissors', 'wine glass': 'wine glasses', bus: 'buses', couch: 'couches', bench: 'benches', sandwich: 'sandwiches', 'potted plant': 'potted plants' };
+  return irr[k] || (/(s|x|ch|sh)$/.test(k) ? k + 'es' : /[^aeiou]y$/.test(k) ? k.slice(0, -1) + 'ies' : k + 's');
 }

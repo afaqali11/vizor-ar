@@ -43,8 +43,9 @@ export class FilterBank {
 
 // Maps normalized source coordinates to canvas pixels, with "cover" cropping and mirroring.
 export class View {
-  set(W, H, sw, sh, mirror) {
-    const s = Math.max(W / sw, H / sh);
+  // Live camera fills the screen (cover). A chosen photo is shown whole (contain), so nothing in it is cut off.
+  set(W, H, sw, sh, mirror, contain = false) {
+    const s = (contain ? Math.min : Math.max)(W / sw, H / sh);
     Object.assign(this, { W, H, sw, sh, mirror, s, ox: (W - sw * s) / 2, oy: (H - sh * s) / 2 });
   }
   x(nx) { const px = this.ox + nx * this.sw * this.s; return this.mirror ? this.W - px : px; }
@@ -90,7 +91,8 @@ export function label(ctx, text, x, y, u, bg = 'rgba(255,255,255,.9)', fg = '#11
 // Builds a canvas whose colour is `rgb` and alpha comes from a confidence mask.
 export class MaskCanvas {
   constructor() { this.c = document.createElement('canvas'); this.g = this.c.getContext('2d'); }
-  paint(seg, cats, rgb, gain = 1, invert = false) {
+  // lo/hi: a soft threshold, so pixels the model is unsure about don't leak through as a ghost of the background
+  paint(seg, cats, rgb, gain = 1, invert = false, lo = null, hi = null) {
     const { w, h } = seg;
     if (!w) return null;
     if (this.c.width !== w || this.c.height !== h) { this.c.width = w; this.c.height = h; this.img = this.g.createImageData(w, h); }
@@ -98,6 +100,7 @@ export class MaskCanvas {
     for (let i = 0; i < n; i++) {
       let a = 0; for (const c of m) a += c[i];
       if (invert) a = 1 - a;
+      if (lo != null) { a = Math.min(1, Math.max(0, (a - lo) / (hi - lo))); a = a * a * (3 - 2 * a); }
       const j = i * 4; d[j] = rgb[0]; d[j + 1] = rgb[1]; d[j + 2] = rgb[2]; d[j + 3] = a > 1 ? 255 : a * 255 * gain;
     }
     this.g.putImageData(this.img, 0, 0);

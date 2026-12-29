@@ -19,6 +19,8 @@ const FUNCS = new Set(['sqrt', 'sin', 'cos', 'tan', 'log', 'ln', 'exp', 'abs', '
 export function clean(raw) {
   return raw.split(/\n+/).map(line => {
     let s = ' ' + line + ' ';
+    // Keep written fractions whole so 1/2 ÷ 1/4 is (1/2)/(1/4) = 2, not 1/2/1/4
+    if (s.includes('÷')) s = s.replace(/(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)/g, '($1/$2)');
     s = s.replace(/[−–—]/g, '-').replace(/[÷]/g, '/').replace(/[×·•∙]/g, '*').replace(/²/g, '^2').replace(/³/g, '^3')
       .replace(/[“”"']/g, '').replace(/[\[{]/g, '(').replace(/[\]}]/g, ')');
     // OCR look-alikes next to digits
@@ -26,11 +28,13 @@ export function clean(raw) {
       .replace(/(?<=\d)S(?=\d)/g, '5').replace(/(?<=\d)B(?=\d)/g, '8');
     s = s.replace(/√\s*\(/g, 'sqrt(').replace(/√\s*([0-9.]+|[a-z])/gi, 'sqrt($1)');
     s = s.replace(/(\d),(\d{3})(?!\d)/g, '$1$2').replace(/(\d),(\d)/g, '$1.$2');
-    s = s.replace(/(\d+(?:\.\d+)?)\s*%\s*of\b/gi, '($1/100)*').replace(/%/g, '/100');
-    s = s.replace(/(\d)\s*:\s*(\d)/g, '$1/$2');
+    s = s.replace(/(\d+(?:\.\d+)?)\s*%\s*(?:of\b|(?=\d))/gi, '($1/100)*').replace(/%/g, '/100'); // "25% of 80", or "25% 80" when 'of' is not read
+    s = s.replace(/([\d)])\s*:\s*(?=[\d(])/g, '$1/');
     const hasEq = s.includes('=');
     // "3 x 4" or "3x4" with no equation is multiplication
-    if (!hasEq && !/[a-wyz]/i.test(s.replace(/sqrt|sin|cos|tan|log|ln|exp|abs|pi/gi, ''))) s = s.replace(/(\d)\s*[xX]\s*(?=\d)/g, '$1*');
+    if (!hasEq && !/[a-wyz]/i.test(s.replace(/sqrt|sin|cos|tan|log|ln|exp|abs|pi/gi, ''))) s = s.replace(/(\d)\s*[xX]{1,3}\s*(?=\d)/g, '$1*');
+    // a power read as a plain digit: "x2 - 9 = 0" is x² - 9 = 0
+    if (hasEq) s = s.replace(/\b([xXyY])([23])(?=\s*[-+=)]|\s*$)/g, '$1^$2');
     s = s.replace(/X/g, 'x').replace(/Y/g, 'y');
     s = s.replace(/\s+/g, '').replace(/=\??$/, '').replace(/\?/g, '');
     s = s.replace(/[^0-9a-z+\-*/^().=]/gi, '');

@@ -50,16 +50,70 @@ function classify(c, bb) {
   if (big.length === 1) { const q = big[0], bw = q.x1 - q.x0 + 1, bh = q.y1 - q.y0 + 1; return bh > .6 * bw ? '+' : bw > 1.8 * bh ? '-' : null; }
   return null;
 }
-function checkSigns(data, c) {
-  if (!data.blocks?.length) return data.text || '';
-  const lines = [];
-  for (const b of data.blocks) for (const p of b.paragraphs || []) for (const l of p.lines || []) {
-    lines.push((l.words || []).map(w => (w.symbols || []).map(s => {
-      if (!/^[+\-−÷:=]$/.test(s.text)) return s.text;
-      const k = classify(c, s.bbox); return k && !(k === '-' && s.text === '−') ? k : s.text;
-    }).join('')).join(' '));
+// Splits a band of the black-on-white image into glyph columns: ink blobs whose x-ranges overlap belong to one glyph,
+// so ÷ (dot, bar, dot), = and : each come out as one column with their parts stacked.
+function columns(c, y0, y1) {
+  const W = c.width, H = y1 - y0; if (H < 4) return [];
+  const d = c.getContext('2d', { willReadFrequently: true }).getImageData(0, y0, W, H).data, lab = new Int32Array(W * H), blobs = [], st = [];
+  for (let i = 0; i < W * H; i++) {
+    if (d[i * 4] >= 128 || lab[i]) continue;
+    const b = { n: 0, x0: 1e9, y0: 1e9, x1: -1, y1: -1 }; lab[i] = 1; st.push(i);
+    while (st.length) {
+      const j = st.pop(), x = j % W, y = (j / W) | 0; b.n++; if (x < b.x0) b.x0 = x; if (x > b.x1) b.x1 = x; if (y < b.y0) b.y0 = y; if (y > b.y1) b.y1 = y;
+      if (x > 0 && !lab[j - 1] && d[(j - 1) * 4] < 128) { lab[j - 1] = 1; st.push(j - 1); }
+      if (x < W - 1 && !lab[j + 1] && d[(j + 1) * 4] < 128) { lab[j + 1] = 1; st.push(j + 1); }
+      if (y > 0 && !lab[j - W] && d[(j - W) * 4] < 128) { lab[j - W] = 1; st.push(j - W); }
+      if (y < H - 1 && !lab[j + W] && d[(j + W) * 4] < 128) { lab[j + W] = 1; st.push(j + W); }
+    }
+    if (b.n >= 12) blobs.push(b);
   }
-  return lines.join('\n');
+  blobs.sort((a, b) => a.x0 - b.x0);
+  const cols = [];
+  for (const b of blobs) {
+    const last = cols[cols.length - 1], ov = last && Math.min(last.x1, b.x1) - Math.max(last.x0, b.x0);
+    // stacked parts overlap in x; neighbouring glyphs that only touch a pixel or two do not
+    if (last && ov > .5 * Math.min(last.x1 - last.x0, b.x1 - b.x0)) { last.parts.push(b); last.x0 = Math.min(last.x0, b.x0); last.x1 = Math.max(last.x1, b.x1); last.y0 = Math.min(last.y0, b.y0); last.y1 = Math.max(last.y1, b.y1); }
+    else cols.push({ parts: [b], x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1 });
+  }
+  return cols;
+}
+function shape(col) {
+  const P = col.parts.slice().sort((a, b) => a.y0 - b.y0), wide = q => (q.x1 - q.x0 + 1) > 1.8 * (q.y1 - q.y0 + 1);
+  if (P.length === 3 && wide(P[1]) && !wide(P[0]) && !wide(P[2])) return '÷';
+  if (P.length === 2) return wide(P[0]) && wide(P[1]) ? '=' : !wide(P[0]) && !wide(P[1]) ? ':' : null;
+  if (P.length === 1) { const w = col.x1 - col.x0 + 1, h = col.y1 - col.y0 + 1; return h > .6 * w ? '+' : w > 1.8 * h ? '-' : null; }
+  return null;
+}
+const SIGN = /^[+\-−÷:=]$/;
+export function checkSigns(data, c) {
+  if (!data.blocks?.length) return data.text || '';
+  let lines = [];
+  for (const b of data.blocks) for (const p of b.paragraphs || []) for (const l of p.lines || [])
+    lines.push({ bbox: l.bbox, words: (l.words || []).map(w => (w.symbols || []).map(s => ({ t: s.text, bb: s.bbox }))) });
+  // A raised power (x²) can make the reader split one problem into several lines. Only a system has '=' on every line.
+  if (lines.length > 1 && !lines.every(l => l.words.flat().some(s => s.t === '='))) {
+    const all = lines.flatMap(l => l.words);
+    lines = [{ bbox: { y0: Math.min(...lines.map(l => l.bbox.y0)), y1: Math.max(...lines.map(l => l.bbox.y1)) }, words: all.sort((a, b) => (a[0]?.bb.x0 ?? 0) - (b[0]?.bb.x0 ?? 0)) }];
+  }
+  return lines.map(l => {
+    const syms = l.words.flat(), lh = l.bbox.y1 - l.bbox.y0;
+    const cols = columns(c, Math.max(0, Math.round(l.bbox.y0 - lh * .35)), Math.min(c.height, Math.round(l.bbox.y1 + lh * .35)));
+    const digitH = cols.length === syms.length ? syms.map((s, i) => /\d/.test(s.t) ? cols[i].y1 - cols[i].y0 : 0).filter(Boolean).sort((a, b) => a - b) : [];
+    const medH = digitH[digitH.length >> 1] || 0, base = cols.length ? Math.max(...cols.map(q => q.y1)) : 0;
+    const fix = (s, i) => {
+      if (cols.length === syms.length) { // one glyph column per symbol: trust the ink
+        const col = cols[i];
+        if (SIGN.test(s.t)) { const k = shape(col); return k && !(k === '-' && s.t === '−') ? k : s.t; }
+        // a small digit sitting high after a letter, digit or bracket is a power: x2 -> x^2
+        if (/^\d$/.test(s.t) && i > 0 && medH && col.y1 - col.y0 < .72 * medH && col.y1 < base - .35 * medH && /[\w)]/.test(syms[i - 1].t)) return '^' + s.t;
+        return s.t;
+      }
+      if (!SIGN.test(s.t)) return s.t;
+      const k = classify(c, s.bb); return k && !(k === '-' && s.t === '−') ? k : s.t;
+    };
+    let i = 0;
+    return l.words.map(w => w.map(s => fix(s, i++)).join('')).join(' ');
+  }).join('\n');
 }
 
 // The scan box, in canvas pixels
@@ -74,9 +128,14 @@ function grab(app, b) {
   const p = toSrc(b.x, b.y), q = toSrc(b.x + b.w, b.y + b.h);
   const sx = Math.max(0, Math.min(p.x, q.x)), sy = Math.max(0, p.y), sw = Math.min(v.sw - sx, Math.abs(q.x - p.x)), sh = Math.min(v.sh - sy, q.y - p.y);
   if (sw < 20 || sh < 10) return null;
+  return binarize(app.src, sx, sy, sw, sh);
+}
+
+// Enlarges a region and turns it into clean black-on-white (Otsu threshold, flips light-on-dark boards).
+export function binarize(src, sx, sy, sw, sh) {
   const k = Math.min(3, 1400 / sw);
   crop.width = Math.round(sw * k); crop.height = Math.round(sh * k);
-  cg.imageSmoothingEnabled = true; cg.drawImage(app.src, sx, sy, sw, sh, 0, 0, crop.width, crop.height);
+  cg.imageSmoothingEnabled = true; cg.drawImage(src, sx, sy, sw, sh, 0, 0, crop.width, crop.height);
   const img = cg.getImageData(0, 0, crop.width, crop.height), d = img.data, n = d.length / 4, gray = new Uint8Array(n), hist = new Uint32Array(256);
   for (let i = 0; i < n; i++) { const g = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8; gray[i] = g; hist[g]++; }
   // Otsu threshold

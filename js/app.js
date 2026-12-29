@@ -185,7 +185,8 @@ function loop(t) {
   const sw = s?.videoWidth || s?.naturalWidth, sh = s?.videoHeight || s?.naturalHeight;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   if (!s || !sw) { ctx.fillStyle = '#111'; ctx.fillRect(0, 0, app.W, app.H); return; }
-  view.set(app.W, app.H, sw, sh, app.mirror);
+  view.set(app.W, app.H, sw, sh, app.mirror, app.isPhoto());
+  if (app.isPhoto()) { ctx.fillStyle = '#0d0e10'; ctx.fillRect(0, 0, app.W, app.H); }
   const L = app.lens, st = app.state[L.id];
   const needs = L.needs(st, app);
   if (needs.length && !vision.glOK()) { // tracking cannot run at all in this browser: say why instead of searching forever

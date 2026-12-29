@@ -38,7 +38,7 @@ export default {
   },
   drawBase(app) {
     if (!still) return false;
-    const v = app.view; v.set(app.W, app.H, still.sw, still.sh, v.mirror);
+    const v = app.view; v.set(app.W, app.H, still.sw, still.sh, v.mirror, app.isPhoto());
     v.apply(app.ctx); app.ctx.drawImage(frozen, 0, 0, still.sw, still.sh); app.ctx.setTransform(1, 0, 0, 1, 0, 0);
     return true;
   },
@@ -52,7 +52,7 @@ export default {
       ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = .25; ctx.drawImage(c, 0, 0, view.sw, view.sh);
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     }
-    app.hint(regions.length ? (st.compare ? 'Showing the original' : 'Tap more areas, or Clear to go back to live') : 'Hold steady and tap a wall, sofa or anything to recolour it');
+    app.hint(regions.length ? (st.compare ? 'Showing the original' : (app.isPhoto() ? 'Tap more areas, or Clear to start over' : 'Tap more areas, or Clear to go back to live')) : (app.isPhoto() ? 'Tap a wall, sofa or anything to recolour it' : 'Hold steady and tap a wall, sofa or anything to recolour it'));
     return regions.length > 0;
   },
 };

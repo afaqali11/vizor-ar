@@ -49,7 +49,7 @@ export default {
     lg.setTransform(1, 0, 0, 1, 0, 0); lg.globalCompositeOperation = 'source-over'; lg.clearRect(0, 0, W, H);
     view.apply(lg); lg.drawImage(app.src, 0, 0, view.sw, view.sh);
     lg.globalCompositeOperation = 'destination-in'; lg.imageSmoothingEnabled = true;
-    lg.drawImage(person.paint(seg, [0], [255, 255, 255], 1.25, true), 0, 0, view.sw, view.sh);
+    lg.drawImage(person.paint(seg, [0], [255, 255, 255], 1, true, .35, .7), 0, 0, view.sw, view.sh);
     ctx.drawImage(layer, 0, 0);
     return true;
   },

@@ -136,10 +136,15 @@ export default {
       if (st.sel === i) mat.emissive.set('#ff4f00'), mat.emissiveIntensity = .6 + .3 * Math.sin(t / 150);
       else mat.emissive.copy(mat.userData.c), mat.emissiveIntensity = XRAY[key].parts[i].glow ? .7 : 0;
     }
-    // 3. size and place the model over the real object (or mid-screen when picked by hand)
-    const fitW = Math.min(W * .78, H * .42 * 1.6), s = fitW / (10 + 7 * amt);
-    let cx = W / 2, cy = H * .5;
-    if (bbox && st.auto) { cx = Math.min(W * .62, Math.max(W * .38, bbox.x + bbox.w / 2)); cy = Math.min(H * .5, Math.max(H * .34, bbox.y + bbox.h / 2)); }
+    // 3. size and place the model in the space between the top buttons and the detail card, so nothing overlaps
+    const sel = st.sel != null ? item.parts[st.sel] : null, showAll = amt > .55;
+    const txt = sel ? [sel.n, sel.d] : [item.label, showAll ? 'Tap a label to learn what that part does.' : 'Tap Explode or assemble to take it apart.'];
+    const hb = app.hudEl().getBoundingClientRect(), k = W / (document.getElementById('out').clientWidth || W);
+    const cardBottom = H - 216 * u, cardTop = cardBottom - detailH(ctx, u, W, txt[1]);
+    const top = Math.max(H * .2, hb.bottom * k + 8 * u), bottom = cardTop - 38 * u;
+    const fitW = Math.min(W * .78, (bottom - top) * 1.35), s = fitW / (10 + 7 * amt);
+    let cx = W / 2, cy = (top + bottom) / 2;
+    if (bbox && st.auto) { cx = Math.min(W * .62, Math.max(W * .38, bbox.x + bbox.w / 2)); cy = Math.min(bottom - fitW * .3, Math.max(top + fitW * .3, bbox.y + bbox.h / 2)); }
     group.scale.setScalar(s);
     group.position.set(cx, -cy, 0);
     group.updateMatrixWorld(true);
@@ -153,8 +158,6 @@ export default {
     // 4. labels with leader lines, in two columns so they never overlap
     rects = [];
     const pts = group.children.map(n => { const v = n.getWorldPosition(new THREE.Vector3()); return { i: n.userData.i, x: v.x, y: -v.y }; });
-    const hb = app.hudEl().getBoundingClientRect(), k = W / (document.getElementById('out').clientWidth || W);
-    const showAll = amt > .55, top = Math.max(H * .2, hb.bottom * k + 8 * u), bottom = H - 250 * u;
     for (const side of [0, 1]) {
       const col = pts.filter(p => showAll || p.i === st.sel).filter(p => (p.x >= cx) === !!side).sort((a, b) => a.y - b.y);
       const gap = 30 * u;
@@ -173,14 +176,20 @@ export default {
       });
     }
     // 5. detail card for the tapped part (drawn into the frame, so it shows in photos too)
-    const sel = st.sel != null ? item.parts[st.sel] : null;
-    const txt = sel ? [sel.n, sel.d] : [item.label, showAll ? 'Tap a label to learn what that part does.' : 'Tap Explode or assemble to take it apart.'];
-    detail(ctx, u, W, bottom + 34 * u, txt);
+    detail(ctx, u, W, cardBottom, txt);
     app.hint('');
     return true;
   },
 };
 
+function wrap(ctx, u, W, body) {
+  const pad = 14 * u, w = W - 20 * u;
+  ctx.font = `400 ${15 * u}px Geist, system-ui, sans-serif`;
+  const words = body.split(' '), lines = []; let cur = '';
+  for (const wd of words) { const t = cur ? cur + ' ' + wd : wd; if (ctx.measureText(t).width > w - pad * 2 && cur) { lines.push(cur); cur = wd; } else cur = t; }
+  lines.push(cur); return lines;
+}
+const detailH = (ctx, u, W, body) => 28 * u + 22 * u + wrap(ctx, u, W, body).length * 20 * u;
 function detail(ctx, u, W, y, [title, body]) {
   const pad = 14 * u, w = W - 20 * u, x = 10 * u;
   ctx.font = `400 ${15 * u}px Geist, system-ui, sans-serif`;

@@ -59,7 +59,7 @@ function useBlob(blob, name, wall) {
   setActive(null);
   mv.setAttribute('ar-placement', wall ? 'wall' : 'floor');
   mv.src = blobURL;
-  $('placeNote').textContent = `Showing ${name}. On Android this opens in Chrome's own AR view.`;
+  $('placeNote').textContent = `Showing ${name}. Turn it here, or place it in your room at true size.`;
 }
 
 // A see-through box with solid edges, at the exact size typed in: the quickest way to check a fridge or wardrobe fits.
@@ -77,5 +77,5 @@ async function makeBox() {
     const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), edge); m.position.set(x, y, z); scene.add(m);
   }
   const ab = await new GLTFExporter().parseAsync(scene, { binary: true });
-  useBlob(new Blob([ab], { type: 'model/gltf-binary' }), `a ${Math.round(w * 100)} × ${Math.round(d * 100)} × ${Math.round(h * 100)} cm box`, false);
+  useBlob(new Blob([ab], { type: 'model/gltf-binary' }), `your box (${Math.round(w * 100)} × ${Math.round(d * 100)} × ${Math.round(h * 100)} cm)`, false);
 }
