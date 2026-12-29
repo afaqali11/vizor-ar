@@ -41,6 +41,7 @@ for (const id of ['photoIn', 'photoIn2', 'photoIn3']) $(id).addEventListener('ch
 
 const framed = (() => { try { return window.top !== window; } catch { return true; } })();
 if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) $('envNote').textContent = 'The live camera needs a secure https link. You can still try every lens on a photo.';
+else if (!vision.glOK()) $('envNote').textContent = 'This browser has 3D graphics (WebGL) turned off, so the tracking lenses cannot run here. On iPhone, Lockdown Mode does this.';
 else if (framed) $('envNote').textContent = 'In this preview window the camera may be blocked. Try a lens on a photo, or open the installed site for the live camera.';
 
 let deferredInstall;
@@ -187,6 +188,12 @@ function loop(t) {
   view.set(app.W, app.H, sw, sh, app.mirror);
   const L = app.lens, st = app.state[L.id];
   const needs = L.needs(st, app);
+  if (needs.length && !vision.glOK()) { // tracking cannot run at all in this browser: say why instead of searching forever
+    view.apply(ctx); ctx.drawImage(s, 0, 0, sw, sh); ctx.setTransform(1, 0, 0, 1, 0, 0);
+    app.hint('This browser has 3D graphics (WebGL) turned off, so tracking cannot run. On iPhone, turn off Lockdown Mode for this site, or open it in Safari or Chrome.', true);
+    if ($('track').textContent !== 'Not supported here') { $('track').textContent = 'Not supported here'; $('track').classList.remove('ok'); }
+    return;
+  }
   const loaded = ensure(needs);
   const fresh = s === vid ? vid.currentTime !== lastVT : t - lastPhoto > 90;
   if (fresh) {

@@ -101,6 +101,11 @@ async function fallbackToCpu(name) {
   e.delegate = 'CPU'; e.done = true;
 }
 
+// MediaPipe's tracking graphs need WebGL even when the model runs on the CPU. Without it (iPhone Lockdown Mode,
+// some locked-down browsers) every frame finds nothing, so the app says so instead of searching forever.
+let hasGL;
+export const glOK = () => (hasGL ??= (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })());
+
 export function run(name, source) {
   const e = cache[name];
   if (!e?.done || SPECS[name].image) return null; // image-only tasks are called directly
@@ -163,3 +168,6 @@ export function segmentAt(source, x, y, newImage = true) {
 }
 
 export { FaceLandmarker, HandLandmarker, PoseLandmarker };
+
+// For the phone check page: which processor each model runs on and how many bytes arrived.
+export const info = name => ({ delegate: cache[name]?.delegate, bytes: cache[name]?.buf?.byteLength || 0 });

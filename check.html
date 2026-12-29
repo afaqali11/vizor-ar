@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vizor phone check</title>
+<style>body{font:16px/1.45 system-ui,sans-serif;margin:20px;background:#ececee;color:#111214}h1{font-size:22px}table{border-collapse:collapse;width:100%;background:#fff;border-radius:12px;overflow:hidden}td,th{padding:9px 10px;border-bottom:1px solid #ddd;text-align:left;font-size:14px}.ok{color:#118a4a;font-weight:700}.bad{color:#c43c00;font-weight:700}#env{font-size:13px;color:#555;word-break:break-word}</style></head>
+<body><h1>Vizor phone check</h1><p>Runs each tracking model on built-in test photos, on this phone. Takes about a minute. Send a screenshot of the table if anything is red.</p>
+<table><thead><tr><th>Check</th><th>Result</th><th>Runs on</th><th>Time</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="env"></p>
+<script type="module">
+import * as vision from './js/vision.js';
+const rows = document.getElementById('rows'), env = document.getElementById('env');
+const gl = document.createElement('canvas').getContext('webgl2'), dbg = gl?.getExtension('WEBGL_debug_renderer_info');
+env.textContent = `WebGL2: ${gl ? 'yes' : 'no'} · GPU: ${gl ? gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : 'none'} · ${navigator.userAgent}`;
+const img = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const tests = [
+  ['Face tracking', 'face', 'check/portrait.jpg', r => r?.faceLandmarks?.length, n => `${n} face`],
+  ['Hand tracking (Air Draw)', 'hands', 'check/thumb_up.jpg', r => r?.landmarks?.length, n => `${n} hand`],
+  ['Body tracking', 'pose', 'check/pose.jpg', r => r?.landmarks?.length, n => `${n} body`],
+  ['Object detection (Scan, X-Ray)', 'scan', 'check/pose.jpg', r => r?.detections?.length, n => `${n} objects`],
+];
+window.CHECK = [];
+if (!gl) rows.insertRow().innerHTML = '<td>3D graphics (WebGL)</td><td><span class="bad">Off in this browser. Tracking cannot run. On iPhone, Lockdown Mode turns it off.</span></td><td></td><td></td>';
+for (const [title, model, file, count, say] of tests) {
+  const tr = rows.insertRow(); tr.innerHTML = `<td>${title}</td><td>Loading…</td><td></td><td></td>`;
+  const t0 = performance.now(); let n = 0, err = '';
+  try {
+    const [im] = await Promise.all([img(file), vision.load(model)]);
+    // Video-mode models need a few frames; the GPU guard may also move a model to the CPU here.
+    for (let i = 0; i < 12 && !n; i++) { n = count(vision.run(model, im)) || 0; await new Promise(r => setTimeout(r, 120)); }
+  } catch (e) { err = String(e.message || e).slice(0, 120); }
+  const inf = vision.info(model), ms = Math.round(performance.now() - t0);
+  tr.cells[1].innerHTML = err ? `<span class="bad">Failed: ${err}</span>` : n ? `<span class="ok">Found ${say(n)}</span>` : '<span class="bad">Found nothing</span>';
+  tr.cells[2].textContent = `${inf.delegate || '-'} · ${(inf.bytes / 1e6).toFixed(1)} MB`; tr.cells[3].textContent = (ms / 1000).toFixed(1) + ' s';
+  window.CHECK.push({ model, n, err, ...inf, ms });
+}
+window.CHECK_DONE = true;
+</script></body></html>
