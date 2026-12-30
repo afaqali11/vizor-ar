@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0d0e10">
+<title>Vizor Space · tracking test</title>
+<style>
+:root{--acc:#ff4f00;--ink:#f4f4f5;--sub:#a1a1aa;--glass:rgba(20,21,24,.72)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:#0d0e10;color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:none}
+#wrap{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%)}
+#wrap video,#wrap canvas{position:absolute;inset:0;width:100%;height:100%}
+#gl{pointer-events:none}
+.bar{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px;display:flex;align-items:center;gap:10px;background:linear-gradient(#0009,#0000)}
+.bar b{font-size:17px}.bar span{color:var(--sub);font-size:13px}
+#q{margin-left:auto;font:600 12px ui-monospace,monospace;background:var(--glass);padding:6px 10px;border-radius:12px}
+#q.ok{color:#5ee08f}#q.bad{color:#ffb38a}
+#hint{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translateX(-50%);width:max-content;max-width:min(92vw,520px);text-align:center;background:var(--glass);padding:10px 16px;border-radius:18px;font-size:15px;backdrop-filter:blur(8px)}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:12px 14px calc(env(safe-area-inset-bottom) + 14px);display:flex;gap:10px;justify-content:center}
+button{font:600 15px system-ui;border:0;border-radius:999px;padding:12px 18px;background:#f4f4f5;color:#111}
+button.ghost{background:var(--glass);color:var(--ink)}
+#intro{position:fixed;inset:0;display:grid;place-items:center;padding:24px;background:#0d0e10}
+#intro .card{max-width:440px}
+#intro h1{font-size:28px;line-height:1.15;margin:0 0 12px}
+#intro p{color:var(--sub);margin:0 0 12px}
+#intro ol{color:var(--sub);padding-left:20px;margin:0 0 20px}
+#intro .primary{background:var(--acc);color:#fff;width:100%;padding:15px}
+.tag{display:inline-block;font:600 12px system-ui;color:var(--acc);border:1px solid #ff4f0066;border-radius:999px;padding:3px 10px;margin-bottom:12px}
+#err{color:#ffb38a}
+</style>
+</head>
+<body>
+<div id="stage"><div id="wrap"><video id="vid" playsinline muted autoplay></video><canvas id="gl"></canvas></div></div>
+<div class="bar"><b>Vizor Space</b><span>tracking test</span><div id="q">—</div></div>
+<div id="hint" hidden></div>
+<div class="dock"><button id="reset" class="ghost" hidden>Start over</button><button id="clear" class="ghost" hidden>Clear pins</button></div>
+<section id="intro"><div class="card">
+  <span class="tag">Early test · not the finished app</span>
+  <h1>Pin things to a real surface</h1>
+  <p>This checks how well Vizor holds things in place on a table or floor while your phone moves.</p>
+  <ol><li>Point at a table, desk or floor with some texture, like a book, rug or wood grain.</li><li>Tap it. A grid and a cube appear on it.</li><li>Tap anywhere on the surface to drop pins, then walk around them.</li></ol>
+  <button id="go" class="primary">Start camera</button>
+  <p id="err"></p>
+</div></section>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.js"}}</script>
+<script type="module" src="./js/test.js"></script>
+</body>
+</html>
